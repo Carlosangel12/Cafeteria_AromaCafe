@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aroma Café - Café Artesanal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Stripe.js -->
+    <script src="https://js.stripe.com/v3/"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; scroll-behavior: smooth; }
+        h1, h2, h3, h4 { font-family: 'Playfair Display', serif; }
+        .hero-bg {
+            background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.4)), url('https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=2000&q=80');
+            background-size: cover; background-position: center; background-attachment: fixed;
+        }
+        .nav-blur { backdrop-filter: blur(10px); background-color: rgba(255,255,255,0.95); }
+        .menu-card { transition: all 0.3s ease; }
+        .menu-card:hover { transform: translateY(-5px); box-shadow: 0 20px 40px rgba(0,0,0,0.15); }
+        .scroll-reveal { opacity: 0; transform: translateY(30px); transition: all 0.8s ease; }
+        .scroll-reveal.active { opacity: 1; transform: translateY(0); }
+        #adminSection.hidden { display: none !important; }
+        #adminLogin { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 100; justify-content: center; align-items: center; }
+        #adminLogin.active { display: flex; }
+        .toast { position: fixed; bottom: 100px; right: 20px; background: #10b981; color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); transform: translateX(400px); transition: transform 0.3s ease; z-index: 50; }
+        .toast.show { transform: translateX(0); }
+        
+        /* Modal de pago */
+        #paymentModal { display: none; }
+        #paymentModal.active { display: flex; }
+        .payment-content { transform: scale(0.95); opacity: 0; transition: all 0.3s ease; }
+        #paymentModal.active .payment-content { transform: scale(1); opacity: 1; }
+        
+        /* Stripe Elements */
+        .StripeElement { background-color: white; padding: 12px; border: 1px solid #e5e7eb; border-radius: 8px; }
+        .StripeElement--focus { border-color: #d97706; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.1); }
+        .StripeElement--invalid { border-color: #ef4444; }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800 antialiased">
+
+    <!-- Navigation -->
+    <nav id="navbar" class="fixed w-full z-50 transition-all duration-300 bg-transparent py-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="coffee" class="h-8 w-8 text-amber-600"></i>
+                    <span class="text-2xl font-bold text-white nav-text transition-colors">Aroma Café</span>
+                </div>
+                
+                <div class="hidden md:flex space-x-8">
+                    <a href="#inicio" class="nav-link text-white hover:text-amber-200 transition-colors font-medium">Inicio</a>
+                    <a href="#menu" class="nav-link text-white hover:text-amber-200 transition-colors font-medium">Menú</a>
+                    <a href="#nosotros" class="nav-link text-white hover:text-amber-200 transition-colors font-medium">Nosotros</a>
+                    <a href="#galeria" class="nav-link text-white hover:text-amber-200 transition-colors font-medium">Galería</a>
+                    <a href="#contacto" class="nav-link text-white hover:text-amber-200 transition-colors font-medium">Contacto</a>
+                </div>
+
+                <div class="flex items-center space-x-4">
+                    <button onclick="toggleCart()" class="relative bg-white/20 backdrop-blur text-white px-4 py-2 rounded-full hover:bg-white/30 transition-all flex items-center gap-2">
+                        <i data-lucide="shopping-bag" class="h-5 w-5"></i>
+                        <span id="cartCount" class="bg-amber-600 text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold">0</span>
+                    </button>
+                    <button class="md:hidden text-white nav-text" onclick="toggleMobileMenu()">
+                        <i data-lucide="menu" class="h-6 w-6"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white absolute w-full shadow-xl">
+            <div class="px-4 pt-2 pb-6 space-y-2">
+                <a href="#inicio" class="block px-3 py-2 text-stone-800 hover:bg-stone-100 rounded-md">Inicio</a>
+                <a href="#menu" class="block px-3 py-2 text-stone-800 hover:bg-stone-100 rounded-md">Menú</a>
+                <a href="#nosotros" class="block px-3 py-2 text-stone-800 hover:bg-stone-100 rounded-md">Nosotros</a>
+                <a href="#galeria" class="block px-3 py-2 text-stone-800 hover:bg-stone-100 rounded-md">Galería</a>
+                <a href="#contacto" class="block px-3 py-2 text-stone-800 hover:bg-stone-100 rounded-md">Contacto</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="inicio" class="hero-bg h-screen flex items-center justify-center relative">
+        <div class="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-stone-900/30"></div>
+        
+        <div class="relative z-10 text-center px-4 max-w-5xl mx-auto">
+            <h1 class="text-5xl md:text-7xl font-bold text-white mb-6 leading-tight">
+                El arte del<br>
+                <span class="text-amber-400 italic">café perfecto</span>
+            </h1>
+            <p class="text-xl md:text-2xl text-stone-200 mb-10 max-w-2xl mx-auto font-light">
+                Granos seleccionados, tostados artesanalmente y preparados con pasión para ti.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                <a href="#menu" class="bg-amber-600 text-white px-8 py-4 rounded-full text-lg font-semibold hover:bg-amber-700 transition-all transform hover:scale-105 shadow-xl flex items-center justify-center gap-2">
+                    <i data-lucide="utensils" class="h-5 w-5"></i>
+                    Ver Menú
+                </a>
+                <a href="#contacto" class="bg-white/10 backdrop-blur-md border-2 border-white text-white px-8 py-4 rounded-full text-lg font-semibold hover:bg-white/20 transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="calendar" class="h-5 w-5"></i>
+                    Reservar Mesa
+                </a>
+            </div>
+        </div>
+
+        <div class="absolute bottom-10 left-1/2 transform -translate-x-1/2 animate-bounce">
+            <i data-lucide="chevron-down" class="h-8 w-8 text-white/70"></i>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section class="py-20 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-12 text-center">
+                <div class="scroll-reveal p-6">
+                    <div class="bg-amber-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="award" class="h-8 w-8 text-amber-800"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-3">Granos Premium</h3>
+                    <p class="text-stone-600">Seleccionamos los mejores granos de origen único de fincas sostenibles.</p>
+                </div>
+                <div class="scroll-reveal p-6" style="transition-delay: 0.2s;">
+                    <div class="bg-amber-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="flame" class="h-8 w-8 text-amber-800"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-3">Tostado Artesanal</h3>
+                    <p class="text-stone-600">Tostamos en pequeños lotes para resaltar las notas únicas de cada origen.</p>
+                </div>
+                <div class="scroll-reveal p-6" style="transition-delay: 0.4s;">
+                    <div class="bg-amber-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="heart" class="h-8 w-8 text-amber-800"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-3">Hecho con Amor</h3>
+                    <p class="text-stone-600">Cada bebida es preparada por baristas apasionados dedicados a la excelencia.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Menu Section -->
+    <section id="menu" class="py-24 bg-stone-100">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16 scroll-reveal">
+                <span class="text-amber-700 font-semibold tracking-wider uppercase text-sm">Nuestra Carta</span>
+                <h2 class="text-4xl md:text-5xl font-bold text-stone-900 mt-2 mb-4">Menú</h2>
+                <div class="w-24 h-1 bg-amber-600 mx-auto rounded-full"></div>
+            </div>
+
+            <!-- Filtros -->
+            <div class="flex flex-wrap justify-center gap-4 mb-12">
+                <button onclick="filterMenu('all')" class="menu-filter active bg-amber-700 text-white px-6 py-2 rounded-full font-medium transition-all" data-category="all">Todo</button>
+                <button onclick="filterMenu('coffee')" class="menu-filter bg-white text-stone-700 px-6 py-2 rounded-full font-medium transition-all hover:bg-amber-50" data-category="coffee">Cafés</button>
+                <button onclick="filterMenu('cold')" class="menu-filter bg-white text-stone-700 px-6 py-2 rounded-full font-medium transition-all hover:bg-amber-50" data-category="cold">Fríos</button>
+                <button onclick="filterMenu('food')" class="menu-filter bg-white text-stone-700 px-6 py-2 rounded-full font-medium transition-all hover:bg-amber-50" data-category="food">Comida</button>
+                <button onclick="filterMenu('pastry')" class="menu-filter bg-white text-stone-700 px-6 py-2 rounded-full font-medium transition-all hover:bg-amber-50" data-category="pastry">Postres</button>
+            </div>
+
+            <!-- Grid de Productos -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="menu-grid">
+                
+                <!-- Cafés Calientes -->
+                <div class="menu-item coffee menu-card bg-white rounded-2xl overflow-hidden shadow-md scroll-reveal">
+                    <div class="h-48 bg-stone-200 relative overflow-hidden group">
+                        <img src="https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80" alt="Espresso" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute top-4 right-4 bg-amber-600 text-white px-3 py-1 rounded-full text-sm font-bold">$45</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">Espresso Doble</h3>
+                        <p class="text-stone-600 mb-4 text-sm">Intenso y cremoso. Notas a chocolate negro y caramelo.</p>
+                        <button onclick="addToCart('Espresso Doble', 45)" class="w-full bg-stone-900 text-white py-2 rounded-lg hover:bg-stone-800 transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="plus" class="h-4 w-4"></i> Agregar
+                        </button>
+                    </div>
+                </div>
+
+                <div class="menu-item coffee menu-card bg-white rounded-2xl overflow-hidden shadow-md scroll-reveal">
+                    <div class="h-48 bg-stone-200 relative overflow-hidden group">
+                        <img src="https://images.unsplash.com/photo-1572442388796-11668a67e53d?auto=format&fit=crop&w=600&q=80" alt="Cappuccino" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute top-4 right-4 bg-amber-600 text-white px-3 py-1 rounded-full text-sm font-bold">$65</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">Cappuccino</h3>
+                        <p class="text-stone-600 mb-4 text-sm">Espresso con leche vaporizada y espuma de leche sedosa.</p>
+                        <button onclick="addToCart('Cappuccino', 65)" class="w-full bg-stone-900 text-white py-2 rounded-lg hover:bg-stone-800 transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="plus" class="h-4 w-4"></i> Agregar
+                        </button>
+                    </div>
+                </div>
+
+                <div class="menu-item coffee menu-card bg-white rounded-2xl overflow-hidden shadow-md scroll-reveal">
+                    <div class="h-48 bg-stone-200 relative overflow-hidden group">
+                        <img src="https://images.unsplash.com/photo-1541167760496-1628856ab772?auto=format&fit=crop&w=600&q=80" alt="Latte" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute top-4 right-4 bg-amber-600 text-white px-3 py-1 rounded-full text-sm font-bold">$70</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">Latte Vainilla</h3>
+                        <p class="text-stone-600 mb-4 text-sm">Espresso con leche cremosa y toque de vainilla natural.</p>
+                        <button onclick="addToCart('Latte Vainilla', 70)" class="w-full bg-stone-900 text-white py-2 rounded-lg hover:bg-stone-800 transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="plus" class="h-4 w-4"></i> Agregar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cafés Fríos -->
+                <div class="menu-item cold menu-card bg-white rounded-2xl overflow-hidden shadow-md scroll-reveal hidden">
+                    <div class="h-48 bg-stone-200 relative overflow-hidden group">
+                        <img src="https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80" alt="Cold Brew" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute top-4 right-4 bg-amber-600 text-white px-3 py-1 rounded-full text-sm font-bold">$75</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">Cold Brew 24h</h3>
+                        <p class="text-stone-600 mb-4 text-sm">Extraído en frío durante 24 horas. Suave, dulce y refrescante.</p>
+                        <button onclick="addToCart('Cold Brew 24h', 75)" class="w-full bg-stone-900 text-white py-2 rounded-lg hover:bg-stone-800 transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="plus" class="h-4 w-4"></i> Agregar
+                        </button>
+                    </div>
+                </div>
+
+                <div class="menu-item cold menu-card bg-white rounded-2xl overflow-hidden shadow-md scroll-reveal hidden">
+                    <div class="h-48 bg-stone-200 relative overflow-hidden group">
+                        <img src="https://wfg32p.s3.amazonaws.com/media/dishes/jugo_de_chinola_3413-reg.jpg" alt="Jugo de Chinola" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute top-4 right-4 bg-amber-600 text-white px-3 py-1 rounded-full text-sm font-bold">$50</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">Jugo de Chinola</h3>
+                        <p class="text-stone-600 mb-4 text-sm">El jugo de chinola es una bebida tropical refrescante, de sabor agridulce y rica en vitamina C, perfecta para disfrutar fresca y natural. 🍹✨.</p>
+                        <button onclick="addToCart('Jugo de Chinola', 50)" class="w-full bg-stone-900 text-white py-2 rounded-lg hover:bg-stone-800 transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="plus" class="h-4 w-4"></i> Agregar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Comida -->
+                <div class="menu-item food menu-card bg-white rounded-2xl overflow-hidden shadow-md scroll-reveal hidden">
+                    <div class="h-48 bg-stone-200 relative overflow-hidden group">
+                        <img src="https://tb-static.uber.com/prod/image-proc/processed_images/7fb43a4c1b02f32ec65f7f15f69625a9/7f4ae9ca0446cbc23e71d8d395a98428.jpeg" alt="Tostada" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute top-4 right-4 bg-amber-600 text-white px-3 py-1 rounded-full text-sm font-bold">$95</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">Tostada</h3>
+                        <p class="text-stone-600 mb-4 text-sm">Tostada caliente y crujiente, rellena de jamón y queso derretido, perfecta para un desayuno o merienda deliciosa.</p>
+                        <button onclick="addToCart('Tostada', 95)" class="w-full bg-stone-900 text-white py-2 rounded-lg hover:bg-stone-800 transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="plus" class="h-4 w-4"></i> Agregar
+                        </button>
+                    </div>
+                </div>
+
+                <div class="menu-item food menu-card bg-white rounded-2xl overflow-hidden shadow-md scroll-reveal hidden">
+                    <div class="h-48 bg-stone-200 relative overflow-hidden group">
+                        <img src="https://images.unsplash.com/photo-1484723091739-30a097e8f929?auto=format&fit=crop&w=600&q=80" alt="Sandwich" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute top-4 right-4 bg-amber-600 text-white px-3 py-1 rounded-full text-sm font-bold">$85</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">Sándwich Club</h3>
+                        <p class="text-stone-600 mb-4 text-sm">Pollo, tocino, lechuga, tomate y mayonesa casera.</p>
+                        <button onclick="addToCart('Sándwich Club', 85)" class="w-full bg-stone-900 text-white py-2 rounded-lg hover:bg-stone-800 transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="plus" class="h-4 w-4"></i> Agregar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Postres -->
+                <div class="menu-item pastry menu-card bg-white rounded-2xl overflow-hidden shadow-md scroll-reveal hidden">
+                    <div class="h-48 bg-stone-200 relative overflow-hidden group">
+                        <img src="https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=600&q=80" alt="Croissant" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute top-4 right-4 bg-amber-600 text-white px-3 py-1 rounded-full text-sm font-bold">$35</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">Croissant Mantequilla</h3>
+                        <p class="text-stone-600 mb-4 text-sm">Hojaldre francés tradicional, horneado fresco cada mañana.</p>
+                        <button onclick="addToCart('Croissant', 35)" class="w-full bg-stone-900 text-white py-2 rounded-lg hover:bg-stone-800 transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="plus" class="h-4 w-4"></i> Agregar
+                        </button>
+                    </div>
+                </div>
+
+                <div class="menu-item pastry menu-card bg-white rounded-2xl overflow-hidden shadow-md scroll-reveal hidden">
+                    <div class="h-48 bg-stone-200 relative overflow-hidden group">
+                        <img src="https://images.unsplash.com/photo-1612203985729-70726954388c?auto=format&fit=crop&w=600&q=80" alt="Cheesecake" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute top-4 right-4 bg-amber-600 text-white px-3 py-1 rounded-full text-sm font-bold">$65</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2">Cheesecake</h3>
+                        <p class="text-stone-600 mb-4 text-sm">Cremoso cheesecake con coulis de frutos rojos.</p>
+                        <button onclick="addToCart('Cheesecake', 65)" class="w-full bg-stone-900 text-white py-2 rounded-lg hover:bg-stone-800 transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="plus" class="h-4 w-4"></i> Agregar
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- Carrito Modal -->
+    <div id="cartModal" class="fixed inset-0 bg-black/50 z-50 hidden flex justify-end">
+        <div class="bg-white w-full max-w-md h-full overflow-y-auto shadow-2xl transform transition-transform translate-x-full" id="cartContent">
+            <div class="p-6 border-b flex justify-between items-center bg-stone-900 text-white">
+                <h3 class="text-2xl font-bold flex items-center gap-2">
+                    <i data-lucide="shopping-bag" class="h-6 w-6"></i> Tu Orden
+                </h3>
+                <button onclick="toggleCart()" class="hover:text-amber-400 transition-colors">
+                    <i data-lucide="x" class="h-6 w-6"></i>
+                </button>
+            </div>
+            
+            <div id="cartItems" class="p-6 space-y-4 min-h-[300px]">
+                <p class="text-stone-500 text-center py-8">Tu carrito está vacío</p>
+            </div>
+            
+            <div class="p-6 border-t bg-stone-50">
+                <div class="flex justify-between mb-4 text-lg font-bold">
+                    <span>Total:</span>
+                    <span id="cartTotal">$0</span>
+                </div>
+                
+                <form id="orderForm" onsubmit="openPaymentModal(event)" class="space-y-4">
+                    <input type="text" id="customerName" required placeholder="Tu nombre" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                    <input type="tel" id="customerPhone" required placeholder="Teléfono" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                    <select id="orderType" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                        <option value="pickup">Para llevar</option>
+                        <option value="dine-in">Comer aquí</option>
+                    </select>
+                    <textarea id="customerNotes" placeholder="Notas especiales (ej: sin azúcar)" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none" rows="2"></textarea>
+                    
+                    <button type="submit" class="w-full bg-amber-600 text-white py-3 rounded-lg font-bold hover:bg-amber-700 transition-colors flex items-center justify-center gap-2">
+                        <i data-lucide="credit-card" class="h-5 w-5"></i>
+                        Proceder al Pago
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Pago -->
+    <div id="paymentModal" class="fixed inset-0 bg-black/60 z-[60] hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="payment-content bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto">
+            <div class="p-6 border-b bg-stone-900 text-white flex justify-between items-center">
+                <h3 class="text-2xl font-bold flex items-center gap-2">
+                    <i data-lucide="credit-card" class="h-6 w-6 text-amber-400"></i>
+                    Pago Seguro
+                </h3>
+                <button onclick="closePaymentModal()" class="hover:text-amber-400 transition-colors">
+                    <i data-lucide="x" class="h-6 w-6"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 space-y-6">
+                <!-- Resumen -->
+                <div class="bg-amber-50 p-4 rounded-xl border border-amber-200">
+                    <h4 class="font-bold text-amber-900 mb-2 flex items-center gap-2">
+                        <i data-lucide="receipt" class="h-4 w-4"></i>
+                        Resumen de tu orden
+                    </h4>
+                    <div id="paymentSummary" class="text-sm text-stone-700 space-y-1 mb-2 max-h-32 overflow-y-auto"></div>
+                    <div class="border-t border-amber-200 pt-2 flex justify-between font-bold text-amber-900 text-lg">
+                        <span>Total:</span>
+                        <span id="paymentTotal">$0</span>
+                    </div>
+                </div>
+
+                <!-- Métodos de pago -->
+                <div>
+                    <label class="block text-sm font-semibold text-stone-700 mb-3">Selecciona método de pago</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" onclick="selectPaymentMethod('card')" id="btn-card" class="payment-method-btn border-2 border-amber-600 bg-amber-50 p-4 rounded-xl flex flex-col items-center gap-2 transition-all hover:shadow-md">
+                            <i data-lucide="credit-card" class="h-6 w-6 text-amber-600"></i>
+                            <span class="font-medium text-sm">Tarjeta</span>
+                        </button>
+                        <button type="button" onclick="selectPaymentMethod('transfer')" id="btn-transfer" class="payment-method-btn border-2 border-stone-200 hover:border-amber-300 p-4 rounded-xl flex flex-col items-center gap-2 transition-all hover:shadow-md">
+                            <i data-lucide="landmark" class="h-6 w-6 text-stone-600"></i>
+                            <span class="font-medium text-sm">Transferencia</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Formulario Tarjeta -->
+                <div id="cardPaymentForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-stone-700 mb-1">Nombre en la tarjeta</label>
+                        <input type="text" id="cardholderName" placeholder="Como aparece en la tarjeta" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-stone-700 mb-1">Datos de la tarjeta</label>
+                        <div id="card-element" class="border rounded-lg p-3 bg-white"></div>
+                        <div id="card-errors" class="text-red-600 text-sm mt-1" role="alert"></div>
+                    </div>
+                    <button onclick="processCardPayment()" class="w-full bg-amber-600 text-white py-3 rounded-lg font-bold hover:bg-amber-700 transition-all flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                        <i data-lucide="lock" class="h-4 w-4"></i>
+                        Pagar Ahora
+                    </button>
+                    <p class="text-xs text-stone-500 text-center flex items-center justify-center gap-1">
+                        <i data-lucide="shield-check" class="h-3 w-3 text-green-600"></i>
+                        Pago seguro con Stripe 256-bit SSL
+                    </p>
+                </div>
+
+                <!-- Formulario Transferencia -->
+                <div id="transferPaymentForm" class="space-y-4 hidden">
+                    <div class="bg-stone-100 p-4 rounded-xl border-2 border-dashed border-stone-300">
+                        <h4 class="font-bold text-stone-800 mb-3 flex items-center gap-2">
+                            <i data-lucide="banknote" class="h-5 w-5 text-amber-600"></i>
+                            Datos para Transferencia
+                        </h4>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between items-center">
+                                <span class="text-stone-600">Banco:</span>
+                                <span class="font-semibold">BBVA</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-stone-600">Titular:</span>
+                                <span class="font-semibold">Aroma Café S.A. de C.V.</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-stone-600">CLABE:</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-mono font-bold bg-white px-2 py-1 rounded border text-xs select-all">012345678901234567</span>
+                                    <button onclick="copyToClipboard('012345678901234567')" class="text-amber-600 hover:text-amber-700 p-1 hover:bg-amber-100 rounded transition-colors" title="Copiar">
+                                        <i data-lucide="copy" class="h-4 w-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-stone-600">Cuenta:</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-mono font-bold bg-white px-2 py-1 rounded border text-xs select-all">1234567890</span>
+                                    <button onclick="copyToClipboard('1234567890')" class="text-amber-600 hover:text-amber-700 p-1 hover:bg-amber-100 rounded transition-colors" title="Copiar">
+                                        <i data-lucide="copy" class="h-4 w-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-stone-700 mb-1">Sube tu comprobante</label>
+                        <div class="border-2 border-dashed border-stone-300 rounded-lg p-6 text-center hover:border-amber-400 transition-colors cursor-pointer bg-stone-50 hover:bg-amber-50" onclick="document.getElementById('transferReceipt').click()">
+                            <input type="file" id="transferReceipt" accept="image/*,.pdf" class="hidden" onchange="handleFileSelect(this)">
+                            <i data-lucide="upload-cloud" class="h-8 w-8 text-stone-400 mx-auto mb-2"></i>
+                            <p class="text-sm text-stone-600" id="fileLabel">Haz clic para subir archivo</p>
+                            <p class="text-xs text-stone-400 mt-1">JPG, PNG o PDF (máx. 5MB)</p>
+                        </div>
+                    </div>
+
+                    <button onclick="processTransferPayment()" class="w-full bg-amber-600 text-white py-3 rounded-lg font-bold hover:bg-amber-700 transition-all flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                        <i data-lucide="check-circle" class="h-5 w-5"></i>
+                        Confirmar Transferencia
+                    </button>
+                    <p class="text-xs text-stone-500 text-center">Tu orden se procesará una vez confirmemos el pago</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Nosotros Section -->
+    <section id="nosotros" class="py-24 bg-white overflow-hidden">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+                <div class="scroll-reveal relative">
+                    <div class="absolute -top-4 -left-4 w-24 h-24 bg-amber-100 rounded-full -z-10"></div>
+                    <img src="https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=800&q=80" alt="Barista" class="rounded-2xl shadow-2xl w-full object-cover h-[500px]">
+                </div>
+                
+                <div class="scroll-reveal">
+                    <span class="text-amber-700 font-semibold tracking-wider uppercase text-sm">Desde 2025</span>
+                    <h2 class="text-4xl md:text-5xl font-bold text-stone-900 mt-2 mb-6">Nuestra Historia</h2>
+                    <p class="text-stone-600 text-lg mb-6 leading-relaxed">
+                        Aroma Café nació de una obsesión simple: encontrar la taza de café perfecta. Lo que comenzó como un pequeño puesto se convirtió en el refugio favorito de los amantes del café.
+                    </p>
+                    <p class="text-stone-600 text-lg mb-8 leading-relaxed">
+                        Trabajamos directamente con agricultores de Oaxaca y Veracruz, pagando precios justos y asegurando prácticas sostenibles.
+                    </p>
+                    
+                    <div class="grid grid-cols-3 gap-6 mb-8">
+                        <div class="text-center">
+                            <h4 class="text-3xl font-bold text-amber-600">15+</h4>
+                            <p class="text-sm text-stone-600">Orígenes</p>
+                        </div>
+                        <div class="text-center">
+                            <h4 class="text-3xl font-bold text-amber-600">3</h4>
+                            <p class="text-sm text-stone-600">Baristas</p>
+                        </div>
+                        <div class="text-center">
+                            <h4 class="text-3xl font-bold text-amber-600">2k</h4>
+                            <p class="text-sm text-stone-600">Clientes</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Galería Section -->
+    <section id="galeria" class="py-24 bg-stone-900 text-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16 scroll-reveal">
+                <span class="text-amber-400 font-semibold tracking-wider uppercase text-sm">Momentos</span>
+                <h2 class="text-4xl md:text-5xl font-bold mt-2 mb-4">Galería</h2>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="col-span-2 row-span-2 relative group overflow-hidden rounded-2xl scroll-reveal">
+                    <img src="https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=800&q=80" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                </div>
+                <div class="relative group overflow-hidden rounded-2xl scroll-reveal">
+                    <img src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=400&q=80" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                </div>
+                <div class="relative group overflow-hidden rounded-2xl scroll-reveal">
+                    <img src="https://images.unsplash.com/photo-1498804103079-a6351b050096?auto=format&fit=crop&w=400&q=80" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                </div>
+                <div class="col-span-2 relative group overflow-hidden rounded-2xl scroll-reveal">
+                    <img src="https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=800&q=80" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contacto / Reservas Section -->
+    <section id="contacto" class="py-24 bg-amber-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-16">
+                <div class="scroll-reveal">
+                    <span class="text-amber-700 font-semibold tracking-wider uppercase text-sm">Visítanos</span>
+                    <h2 class="text-4xl md:text-5xl font-bold text-stone-900 mt-2 mb-6">Reserva tu Mesa</h2>
+                    
+                    <div class="space-y-6 mb-8">
+                        <div class="flex items-start gap-4">
+                            <div class="bg-amber-100 p-3 rounded-full">
+                                <i data-lucide="map-pin" class="h-6 w-6 text-amber-800"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold">Dirección</h4>
+                                <p class="text-stone-600">Calle 9,<br>Jima arriba</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-4">
+                            <div class="bg-amber-100 p-3 rounded-full">
+                                <i data-lucide="clock" class="h-6 w-6 text-amber-800"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold">Horario</h4>
+                                <p class="text-stone-600">Lun - Vie: 7:00 - 10:00<br>Sáb - Dom: 8:00 - 10:00</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-4">
+                            <div class="bg-amber-100 p-3 rounded-full">
+                                <i data-lucide="phone" class="h-6 w-6 text-amber-800"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold">Teléfono</h4>
+                                <p class="text-stone-600">55 1234 5678</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="scroll-reveal bg-white p-8 rounded-2xl shadow-xl">
+                    <h3 class="text-2xl font-bold mb-6">Haz tu Reserva</h3>
+                    <form id="reservationForm" onsubmit="processReservation(event)" class="space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <input type="text" name="nombre" required placeholder="Nombre" class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                            <input type="tel" name="telefono" required placeholder="Teléfono" class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                        </div>
+                        <input type="email" name="email" required placeholder="Email" class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <input type="date" name="fecha" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                            <select name="hora" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                                <option value="">Hora</option>
+                                <option value="07:00">07:00</option>
+                                <option value="08:00">08:00</option>
+                                <option value="09:00">09:00</option>
+                                <option value="10:00">10:00</option>
+                                <option value="11:00">11:00</option>
+                                <option value="12:00">12:00</option>
+                                <option value="13:00">13:00</option>
+                                <option value="14:00">14:00</option>
+                                <option value="15:00">15:00</option>
+                                <option value="16:00">16:00</option>
+                                <option value="17:00">17:00</option>
+                                <option value="18:00">18:00</option>
+                                <option value="19:00">19:00</option>
+                                <option value="20:00">20:00</option>
+                            </select>
+                        </div>
+                        
+                        <select name="personas" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none">
+                            <option value="1">1 persona</option>
+                            <option value="2">2 personas</option>
+                            <option value="3">3 personas</option>
+                            <option value="4">4 personas</option>
+                            <option value="5">5 personas</option>
+                            <option value="6">6+ personas</option>
+                        </select>
+                        
+                        <textarea name="notas" placeholder="Ocación especial o requerimientos" class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-amber-500 outline-none" rows="3"></textarea>
+                        
+                        <button type="submit" class="w-full bg-amber-700 text-white py-4 rounded-lg font-bold hover:bg-amber-800 transition-all transform hover:scale-[1.02] shadow-lg">
+                            Confirmar Reserva
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-stone-900 text-stone-400 py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="flex items-center space-x-2 mb-4 md:mb-0">
+                    <i data-lucide="coffee" class="h-6 w-6 text-amber-500"></i>
+                    <span class="text-xl font-bold text-white">Aroma Café</span>
+                </div>
+                <p class="text-sm">&copy; 2026 Aroma Café. Todos los derechos reservados.</p>
+                <button onclick="showAdminLogin()" class="text-stone-700 hover:text-stone-600 text-xs ml-4" title="Admin">⚙️</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast flex items-center gap-3">
+        <i data-lucide="check-circle" class="h-6 w-6"></i>
+        <span id="toastMessage">Agregado al carrito</span>
+    </div>
+
+    <!-- Admin Login Modal -->
+    <div id="adminLogin">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-md w-full mx-4">
+            <h3 class="text-2xl font-bold mb-4 text-stone-900">Acceso Administrador</h3>
+            <p class="text-stone-600 mb-4">Ingresa tu contraseña para ver órdenes y reservas.</p>
+            <input type="password" id="adminPassword" placeholder="Contraseña" class="w-full px-4 py-3 border rounded-lg mb-4 focus:ring-2 focus:ring-amber-500 outline-none">
+            <div class="flex gap-3">
+                <button onclick="checkAdminPassword()" class="flex-1 bg-amber-700 text-white py-3 rounded-lg font-bold hover:bg-amber-800 transition-colors">Entrar</button>
+                <button onclick="hideAdminLogin()" class="flex-1 bg-stone-200 text-stone-700 py-3 rounded-lg font-bold hover:bg-stone-300 transition-colors">Cancelar</button>
+            </div>
+            <p id="loginError" class="text-red-600 text-sm mt-2 hidden">Contraseña incorrecta</p>
+        </div>
+    </div>
+
+    <!-- ADMIN SECTION -->
+    <section id="adminSection" class="hidden bg-stone-900 min-h-screen py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-3xl font-bold text-white flex items-center gap-3">
+                    <i data-lucide="shield" class="h-8 w-8 text-amber-500"></i>
+                    Panel de Administración
+                </h2>
+                <button onclick="logoutAdmin()" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors flex items-center gap-2">
+                    <i data-lucide="log-out" class="h-4 w-4"></i> Salir
+                </button>
+            </div>
+
+            <div class="flex gap-4 mb-6 border-b border-stone-700 pb-4">
+                <button onclick="showAdminTab('orders')" id="tab-orders" class="text-amber-400 font-semibold pb-2 border-b-2 border-amber-400 flex items-center gap-2">
+                    <i data-lucide="shopping-bag" class="h-5 w-5"></i> Órdenes <span id="badge-orders" class="bg-amber-600 text-xs px-2 py-1 rounded-full">0</span>
+                </button>
+                <button onclick="showAdminTab('reservations')" id="tab-reservations" class="text-stone-400 font-semibold pb-2 border-b-2 border-transparent hover:text-white transition-colors flex items-center gap-2">
+                    <i data-lucide="calendar" class="h-5 w-5"></i> Reservas <span id="badge-reservations" class="bg-stone-600 text-xs px-2 py-1 rounded-full">0</span>
+                </button>
+            </div>
+
+            <div id="admin-orders" class="space-y-4">
+                <div class="bg-stone-800 rounded-xl p-6 text-center text-stone-400">
+                    <i data-lucide="inbox" class="h-12 w-12 mx-auto mb-3 opacity-50"></i>
+                    <p>No hay órdenes pendientes</p>
+                </div>
+            </div>
+
+            <div id="admin-reservations" class="space-y-4 hidden">
+                <div class="bg-stone-800 rounded-xl p-6 text-center text-stone-400">
+                    <i data-lucide="inbox" class="h-12 w-12 mx-auto mb-3 opacity-50"></i>
+                    <p>No hay reservas pendientes</p>
+                </div>
+            </div>
+        </div>
+    </section>
+<script>// ============================================
+    // VARIABLES GLOBALES
+    // ============================================
+    let cart = [];
+    let orders = JSON.parse(localStorage.getItem('orders') || '[]');
+    let reservations = JSON.parse(localStorage.getItem('reservations') || '[]');
+    const ADMIN_PASSWORD = 'cafe2024';
+    
+    // LINKS DE FORMSPREE
+    const FORMSPREE_ORDERS = 'https://formspree.io/f/mvzbrqod';
+    const FORMSPREE_RESERVATIONS = 'https://formspree.io/f/xpqjrlwy';
+    
+    // CONFIGURACIÓN DE STRIPE
+    const STRIPE_PUBLIC_KEY = 'pk_test_YOUR_PUBLISHABLE_KEY_HERE';
+    let stripe = null;
+    let cardElement = null;
+    let currentPaymentMethod = 'card';
+    let pendingOrderData = null;
+    
+    // ============================================
+    // INICIALIZACIÓN
+    // ============================================
+    document.addEventListener('DOMContentLoaded', function() {
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+        
+        // Inicializar Stripe si está disponible
+        if (typeof Stripe !== 'undefined') {
+            try {
+                stripe = Stripe(STRIPE_PUBLIC_KEY);
+                console.log('Stripe inicializado');
+            } catch (error) {
+                console.warn('Error inicializando Stripe:', error);
+                stripe = null;
+            }
+        } else {
+            console.warn('Stripe.js no está cargado');
+        }
+        
+        setupScrollReveal();
+        setupNavbarScroll();
+        setupEventListeners();
+        checkUrlAdmin();
+    });
+    
+    // ============================================
+    // CONFIGURACIONES INICIALES
+    // ============================================
+    function setupScrollReveal() {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) entry.target.classList.add('active');
+            });
+        }, { threshold: 0.1 });
+        
+        document.querySelectorAll('.scroll-reveal').forEach(el => observer.observe(el));
+    }
+    
+    function setupNavbarScroll() {
+        window.addEventListener('scroll', () => {
+            const navbar = document.getElementById('navbar');
+            const navText = document.querySelectorAll('.nav-text');
+            const navLinks = document.querySelectorAll('.nav-link');
+            
+            if (window.scrollY > 50) {
+                navbar.classList.add('nav-blur', 'shadow-md', 'py-2');
+                navbar.classList.remove('bg-transparent', 'py-4');
+                navText.forEach(el => { 
+                    el.classList.remove('text-white'); 
+                    el.classList.add('text-stone-800'); 
+                });
+                navLinks.forEach(el => { 
+                    el.classList.remove('text-white'); 
+                    el.classList.add('text-stone-800'); 
+                });
+            } else {
+                navbar.classList.remove('nav-blur', 'shadow-md', 'py-2');
+                navbar.classList.add('bg-transparent', 'py-4');
+                navText.forEach(el => { 
+                    el.classList.add('text-white'); 
+                    el.classList.remove('text-stone-800'); 
+                });
+                navLinks.forEach(el => { 
+                    el.classList.add('text-white'); 
+                    el.classList.remove('text-stone-800'); 
+                });
+            }
+        });
+    }
+    
+    function setupEventListeners() {
+        const cartModal = document.getElementById('cartModal');
+        if (cartModal) {
+            cartModal.addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) toggleCart();
+            });
+        }
+        
+        const adminPassword = document.getElementById('adminPassword');
+        if (adminPassword) {
+            adminPassword.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') checkAdminPassword();
+            });
+        }
+    }
+    
+    function checkUrlAdmin() {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('admin') === 'true') {
+            showAdminLogin();
+        }
+    }
+    
+    // ============================================
+    // MENÚ Y CARRITO
+    // ============================================
+    function toggleMobileMenu() {
+        const menu = document.getElementById('mobile-menu');
+        if (menu) menu.classList.toggle('hidden');
+    }
+    
+    function filterMenu(category) {
+        const items = document.querySelectorAll('.menu-item');
+        const buttons = document.querySelectorAll('.menu-filter');
+        
+        items.forEach(item => {
+            if (category === 'all' || item.classList.contains(category)) {
+                item.classList.remove('hidden');
+                setTimeout(() => item.style.opacity = '1', 50);
+            } else {
+                item.style.opacity = '0';
+                setTimeout(() => item.classList.add('hidden'), 300);
+            }
+        });
+        
+        buttons.forEach(btn => {
+            if (btn.dataset.category === category) {
+                btn.classList.add('bg-amber-700', 'text-white');
+                btn.classList.remove('bg-white', 'text-stone-700');
+            } else {
+                btn.classList.remove('bg-amber-700', 'text-white');
+                btn.classList.add('bg-white', 'text-stone-700');
+            }
+        });
+    }
+    
+    function addToCart(name, price) {
+        const existing = cart.find(item => item.name === name);
+        if (existing) {
+            existing.quantity++;
+        } else {
+            cart.push({ name, price, quantity: 1 });
+        }
+        updateCart();
+        showToast(`${name} agregado al carrito`);
+    }
+    
+    function removeFromCart(index) {
+        cart.splice(index, 1);
+        updateCart();
+    }
+    
+    function updateCart() {
+        const count = cart.reduce((sum, item) => sum + item.quantity, 0);
+        const cartCountEl = document.getElementById('cartCount');
+        if (cartCountEl) cartCountEl.textContent = count;
+        
+        const container = document.getElementById('cartItems');
+        if (!container) return;
+        
+        if (cart.length === 0) {
+            container.innerHTML = '<p class="text-stone-500 text-center py-8">Tu carrito está vacío</p>';
+        } else {
+            container.innerHTML = cart.map((item, index) => `
+                <div class="flex justify-between items-center bg-stone-50 p-4 rounded-lg">
+                    <div>
+                        <h4 class="font-bold text-stone-900">${item.name}</h4>
+                        <p class="text-sm text-stone-600">$${item.price} x ${item.quantity}</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="font-bold text-amber-700">$${item.price * item.quantity}</span>
+                        <button onclick="removeFromCart(${index})" class="text-red-500 hover:text-red-700">
+                            <i data-lucide="trash-2" class="h-5 w-5"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+        
+        const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        const cartTotalEl = document.getElementById('cartTotal');
+        if (cartTotalEl) cartTotalEl.textContent = `$${total}`;
+    }
+    
+    function toggleCart() {
+        const modal = document.getElementById('cartModal');
+        const content = document.getElementById('cartContent');
+        if (!modal || !content) return;
+        
+        if (modal.classList.contains('hidden')) {
+            modal.classList.remove('hidden');
+            setTimeout(() => content.classList.remove('translate-x-full'), 10);
+        } else {
+            content.classList.add('translate-x-full');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+        }
+    }
+    
+    function showToast(message) {
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toastMessage');
+        if (!toast || !toastMessage) return;
+        
+        toastMessage.textContent = message;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+    
+    // ============================================
+    // SISTEMA DE PAGOS Y NOTIFICACIONES
+    // ============================================
+    
+    function openPaymentModal(e) {
+        e.preventDefault();
+        
+        if (cart.length === 0) {
+            showToast('Tu carrito está vacío');
+            return;
+        }
+    
+        const name = document.getElementById('customerName')?.value.trim();
+        const phone = document.getElementById('customerPhone')?.value.trim();
+        
+        if (!name || !phone) {
+            showToast('Por favor completa tu nombre y teléfono');
+            return;
+        }
+    
+        const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        
+        pendingOrderData = {
+            id: Date.now(),
+            customerName: name,
+            customerPhone: phone,
+            orderType: document.getElementById('orderType')?.value || 'pickup',
+            notes: document.getElementById('customerNotes')?.value || '',
+            items: [...cart],
+            total: total,
+            date: new Date().toISOString(),
+            status: 'pending'
+        };
+    
+        // Mostrar resumen en el modal
+        const summaryDiv = document.getElementById('paymentSummary');
+        const totalSpan = document.getElementById('paymentTotal');
+        
+        if (summaryDiv) {
+            summaryDiv.innerHTML = cart.map(item => 
+                `<div class="flex justify-between text-sm mb-1">
+                    <span>${item.quantity}x ${item.name}</span>
+                    <span>$${item.price * item.quantity}</span>
+                </div>`
+            ).join('');
+        }
+        
+        if (totalSpan) totalSpan.textContent = `$${total}`;
+        
+        // Cerrar carrito y abrir modal de pago
+        toggleCart();
+        
+        const modal = document.getElementById('paymentModal');
+        if (modal) modal.classList.add('active');
+        
+        // Inicializar Stripe Elements DESPUÉS de que el modal esté visible
+        setTimeout(() => {
+            initializeCardElement();
+        }, 100);
+        
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+    
+    function closePaymentModal() {
+        const modal = document.getElementById('paymentModal');
+        if (modal) modal.classList.remove('active');
+        
+        // Limpiar cardElement al cerrar
+        if (cardElement) {
+            cardElement.destroy();
+            cardElement = null;
+        }
+    }
+    
+    function initializeCardElement() {
+        const cardContainer = document.getElementById('card-element');
+        
+        if (!cardContainer) {
+            console.error('No se encontró el contenedor #card-element');
+            return;
+        }
+        
+        // Si ya existe un cardElement, no recrearlo
+        if (cardElement) {
+            return;
+        }
+        
+        if (!stripe) {
+            cardContainer.innerHTML = `
+                <div class="p-4 bg-yellow-50 border border-yellow-300 rounded-lg">
+                    <p class="text-yellow-700 text-sm">
+                        <strong>Modo de prueba:</strong> Stripe no está configurado.
+                        Ingresa cualquier nombre para simular el pago.
+                    </p>
+                </div>
+            `;
+            return;
+        }
+        
+        try {
+            const elements = stripe.elements({ 
+                locale: 'es',
+                fonts: [{ cssSrc: 'https://fonts.googleapis.com/css?family=Roboto' }]
+            });
+            
+            cardElement = elements.create('card', {
+                style: {
+                    base: {
+                        fontSize: '16px',
+                        color: '#424770',
+                        fontFamily: 'Roboto, sans-serif',
+                        '::placeholder': { color: '#aab7c4' },
+                        padding: '12px'
+                    },
+                    invalid: { 
+                        color: '#9e2146',
+                        iconColor: '#9e2146'
+                    }
+                },
+                hidePostalCode: true
+            });
+            
+            cardElement.mount('#card-element');
+            
+            cardElement.on('change', function(event) {
+                const displayError = document.getElementById('card-errors');
+                if (displayError) {
+                    displayError.textContent = event.error ? event.error.message : '';
+                }
+                
+                if (event.error) {
+                    cardContainer.classList.add('border-red-500');
+                } else {
+                    cardContainer.classList.remove('border-red-500');
+                }
+            });
+            
+        } catch (error) {
+            console.error('Error al crear CardElement:', error);
+            cardContainer.innerHTML = `
+                <div class="p-4 bg-red-50 border border-red-300 rounded-lg">
+                    <p class="text-red-700 text-sm">
+                        Error al cargar el formulario de tarjeta. 
+                        Intenta recargar la página.
+                    </p>
+                </div>
+            `;
+        }
+    }
+    
+    function selectPaymentMethod(method) {
+        currentPaymentMethod = method;
+        
+        document.querySelectorAll('.payment-method-btn').forEach(btn => {
+            btn.classList.remove('border-amber-600', 'bg-amber-50');
+            btn.classList.add('border-stone-200');
+        });
+        
+        const activeBtn = document.getElementById(`btn-${method}`);
+        if (activeBtn) {
+            activeBtn.classList.add('border-amber-600', 'bg-amber-50');
+            activeBtn.classList.remove('border-stone-200');
+        }
+        
+        const cardForm = document.getElementById('cardPaymentForm');
+        const transferForm = document.getElementById('transferPaymentForm');
+        
+        if (cardForm) cardForm.classList.toggle('hidden', method !== 'card');
+        if (transferForm) transferForm.classList.toggle('hidden', method !== 'transfer');
+    }
+    
+    // ============================================
+    // ENVIAR NOTIFICACIÓN A FORMSPREE
+    // ============================================
+    
+    async function sendOrderNotification(order) {
+        console.log('Enviando notificación a Formspree...', order);
+        
+        try {
+            const response = await fetch(FORMSPREE_ORDERS, {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    _subject: `Nueva Orden #${order.id} - ${order.paymentMethod === 'card' ? 'PAGADO' : 'TRANSFERENCIA'} - ${order.customerName}`,
+                    _replyto: order.customerPhone + '@whatsapp.com',
+                    order_id: order.id,
+                    cliente: order.customerName,
+                    telefono: order.customerPhone,
+                    tipo_entrega: order.orderType === 'pickup' ? 'Para llevar' : 'Comer aquí',
+                    metodo_pago: order.paymentMethod === 'card' ? 'Tarjeta (Stripe)' : 'Transferencia Bancaria',
+                    estado_pago: order.paymentStatus === 'completed' ? 'Pagado' : 'Pendiente de confirmación',
+                    transaction_id: order.transactionId || 'N/A',
+                    items: order.items.map(i => `${i.quantity}x ${i.name} ($${i.price * i.quantity})`).join('\n'),
+                    total: `$${order.total} MXN`,
+                    notas: order.notes || 'Sin notas',
+                    fecha: new Date(order.date).toLocaleString('es-MX'),
+                    comprobante: order.receiptFile || 'No aplica'
+                })
+            });
+            
+            if (response.ok) {
+                console.log('Notificación enviada a Formspree correctamente');
+                return true;
+            } else {
+                console.warn('Formspree respondió con error:', response.status);
+                return false;
+            }
+        } catch (error) {
+            console.error('Error enviando a Formspree:', error);
+            return false;
+        }
+    }
+    
+    // ============================================
+    // PROCESAR PAGO CON TARJETA
+    // ============================================
+    
+    async function processCardPayment() {
+        const cardholderName = document.getElementById('cardholderName')?.value.trim();
+        
+        if (!cardholderName) {
+            showToast('Por favor ingresa el nombre en la tarjeta');
+            return;
+        }
+    
+        // Si Stripe no está disponible, procesar en modo prueba
+        if (!stripe || !cardElement) {
+            console.log('Procesando en modo prueba (Stripe no disponible)');
+            await processOrderWithoutStripe('card');
+            return;
+        }
+    
+        const btn = event.target;
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = '<i data-lucide="loader-2" class="h-5 w-5 animate-spin"></i> Procesando...';
+        btn.disabled = true;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    
+        try {
+            const {paymentMethod, error} = await stripe.createPaymentMethod({
+                type: 'card',
+                card: cardElement,
+                billing_details: { 
+                    name: cardholderName,
+                    phone: pendingOrderData.customerPhone
+                }
+            });
+    
+            if (error) throw new Error(error.message);
+    
+            // Crear orden completada
+            const order = {
+                ...pendingOrderData,
+                paymentMethod: 'card',
+                paymentStatus: 'completed',
+                transactionId: paymentMethod.id
+            };
+    
+            // Guardar en localStorage
+            orders.unshift(order);
+            localStorage.setItem('orders', JSON.stringify(orders));
+            
+            // ENVIAR NOTIFICACIÓN
+            await sendOrderNotification(order);
+            
+            // Limpiar
+            cart = [];
+            updateCart();
+            document.getElementById('orderForm')?.reset();
+            
+            // Limpiar cardElement para la próxima vez
+            if (cardElement) {
+                cardElement.destroy();
+                cardElement = null;
+            }
+            
+            showToast('¡Pago exitoso! Tu orden está confirmada');
+            closePaymentModal();
+            
+            // Actualizar admin si está visible
+            const adminSection = document.getElementById('adminSection');
+            if (adminSection && !adminSection.classList.contains('hidden')) {
+                renderAdminOrders();
+                updateBadges();
+            }
+            
+        } catch (error) {
+            console.error('Error en pago:', error);
+            showToast('Error: ' + error.message);
+        } finally {
+            btn.innerHTML = originalHTML;
+            btn.disabled = false;
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+    }
+    
+    // ============================================
+    // PROCESAR TRANSFERENCIA
+    // ============================================
+    
+    function handleFileSelect(input) {
+        const file = input.files[0];
+        const label = document.getElementById('fileLabel');
+        
+        if (file && label) {
+            label.textContent = `✓ ${file.name}`;
+            label.classList.add('text-green-600', 'font-semibold');
+        }
+    }
+    
+    async function processTransferPayment() {
+        const fileInput = document.getElementById('transferReceipt');
+        
+        if (!fileInput || !fileInput.files[0]) {
+            showToast('Por favor sube tu comprobante de transferencia');
+            return;
+        }
+    
+        const btn = event.target;
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = '<i data-lucide="loader-2" class="h-5 w-5 animate-spin"></i> Enviando...';
+        btn.disabled = true;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    
+        try {
+            // Crear orden con pago pendiente
+            const order = {
+                ...pendingOrderData,
+                paymentMethod: 'transfer',
+                paymentStatus: 'pending',
+                receiptFile: fileInput.files[0].name
+            };
+    
+            // Guardar en localStorage
+            orders.unshift(order);
+            localStorage.setItem('orders', JSON.stringify(orders));
+            
+            // ENVIAR NOTIFICACIÓN
+            await sendOrderNotification(order);
+            
+            // Limpiar
+            cart = [];
+            updateCart();
+            document.getElementById('orderForm')?.reset();
+            
+            showToast('Transferencia registrada. Procesaremos tu orden en 1-2 horas');
+            closePaymentModal();
+            
+            // Actualizar admin si está visible
+            const adminSection = document.getElementById('adminSection');
+            if (adminSection && !adminSection.classList.contains('hidden')) {
+                renderAdminOrders();
+                updateBadges();
+            }
+            
+        } catch (error) {
+            console.error('Error:', error);
+            showToast('Error al registrar la transferencia');
+        } finally {
+            btn.innerHTML = originalHTML;
+            btn.disabled = false;
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+    }
+    
+    // ============================================
+    // PROCESAR SIN STRIPE (PARA PRUEBAS)
+    // ============================================
+    
+    async function processOrderWithoutStripe(method) {
+        console.log('Procesando orden sin Stripe...');
+        
+        const order = {
+            ...pendingOrderData,
+            paymentMethod: method,
+            paymentStatus: method === 'card' ? 'completed' : 'pending',
+            transactionId: 'manual_' + Date.now()
+        };
+    
+        // Guardar en localStorage
+        orders.unshift(order);
+        localStorage.setItem('orders', JSON.stringify(orders));
+        
+        // ENVIAR NOTIFICACIÓN
+        await sendOrderNotification(order);
+        
+        // Limpiar
+        cart = [];
+        updateCart();
+        document.getElementById('orderForm')?.reset();
+        
+        showToast(method === 'card' ? '¡Orden procesada! (Modo prueba)' : 'Transferencia registrada');
+        closePaymentModal();
+        
+        const adminSection = document.getElementById('adminSection');
+        if (adminSection && !adminSection.classList.contains('hidden')) {
+            renderAdminOrders();
+            updateBadges();
+        }
+    }
+    
+    function copyToClipboard(text) {
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('¡Copiado al portapapeles!');
+            }).catch(() => {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast('¡Copiado al portapapeles!');
+            });
+        }
+    }
+    
+    // ============================================
+    // PROCESAR RESERVAS (CON NOTIFICACIÓN)
+    // ============================================
+    
+    async function processReservation(e) {
+        e.preventDefault();
+        const form = e.target;
+        const formData = new FormData(form);
+        
+        const reservation = {
+            id: Date.now(),
+            name: formData.get('nombre') || '',
+            phone: formData.get('telefono') || '',
+            email: formData.get('email') || '',
+            date: formData.get('fecha') || '',
+            time: formData.get('hora') || '',
+            guests: formData.get('personas') || '1',
+            notes: formData.get('notas') || '',
+            submittedAt: new Date().toLocaleString(),
+            status: 'pending'
+        };
+    
+        // Guardar localmente
+        reservations.unshift(reservation);
+        localStorage.setItem('reservations', JSON.stringify(reservations));
+    
+        // ENVIAR NOTIFICACIÓN A FORMSPREE
+        console.log('Enviando reserva a Formspree...');
+        try {
+            const response = await fetch(FORMSPREE_RESERVATIONS, {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    _subject: `Nueva Reserva - ${reservation.name} (${reservation.date} ${reservation.time})`,
+                    _replyto: reservation.email || reservation.phone + '@whatsapp.com',
+                    reserva_id: reservation.id,
+                    nombre: reservation.name,
+                    telefono: reservation.phone,
+                    email: reservation.email,
+                    fecha: reservation.date,
+                    hora: reservation.time,
+                    personas: reservation.guests,
+                    notas: reservation.notes || 'Sin notas especiales',
+                    solicitado: reservation.submittedAt
+                })
+            });
+            
+            if (response.ok) {
+                console.log('Reserva enviada a Formspree correctamente');
+            } else {
+                console.warn('Error al enviar a Formspree:', response.status);
+            }
+        } catch (error) {
+            console.error('Error de conexión con Formspree:', error);
+        }
+    
+        showToast('¡Reserva confirmada! Te esperamos.');
+        form.reset();
+        
+        const adminSection = document.getElementById('adminSection');
+        if (adminSection && !adminSection.classList.contains('hidden')) {
+            renderAdminReservations();
+            updateBadges();
+        }
+    }
+    
+    // ============================================
+    // PANEL DE ADMINISTRACIÓN
+    // ============================================
+    
+    function showAdminLogin() {
+        const login = document.getElementById('adminLogin');
+        const password = document.getElementById('adminPassword');
+        const error = document.getElementById('loginError');
+        
+        if (login) login.classList.add('active');
+        if (password) password.value = '';
+        if (error) error.classList.add('hidden');
+    }
+    
+    function hideAdminLogin() {
+        const login = document.getElementById('adminLogin');
+        if (login) login.classList.remove('active');
+    }
+    
+    function checkAdminPassword() {
+        const input = document.getElementById('adminPassword')?.value;
+        const error = document.getElementById('loginError');
+        
+        if (input === ADMIN_PASSWORD) {
+            hideAdminLogin();
+            
+            const adminSection = document.getElementById('adminSection');
+            if (adminSection) {
+                adminSection.classList.remove('hidden');
+                adminSection.style.display = 'block';
+                adminSection.style.visibility = 'visible';
+                adminSection.style.opacity = '1';
+                
+                setTimeout(() => {
+                    adminSection.scrollIntoView({ behavior: 'smooth' });
+                }, 100);
+                
+                renderAdminOrders();
+                renderAdminReservations();
+                updateBadges();
+                
+                showToast('Bienvenido al Panel de Administración');
+            }
+        } else {
+            if (error) error.classList.remove('hidden');
+            
+            const password = document.getElementById('adminPassword');
+            if (password) {
+                password.value = '';
+                password.focus();
+            }
+        }
+    }
+    
+    function logoutAdmin() {
+        const adminSection = document.getElementById('adminSection');
+        if (adminSection) {
+            adminSection.classList.add('hidden');
+            adminSection.style.display = 'none';
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    
+    function showAdminTab(tab) {
+        const ordersDiv = document.getElementById('admin-orders');
+        const reservationsDiv = document.getElementById('admin-reservations');
+        const tabOrders = document.getElementById('tab-orders');
+        const tabReservations = document.getElementById('tab-reservations');
+        
+        if (!ordersDiv || !reservationsDiv) return;
+        
+        ordersDiv.classList.add('hidden');
+        reservationsDiv.classList.add('hidden');
+        
+        if (tabOrders) {
+            tabOrders.className = 'text-stone-400 font-semibold pb-2 border-b-2 border-transparent hover:text-white transition-colors flex items-center gap-2';
+        }
+        if (tabReservations) {
+            tabReservations.className = 'text-stone-400 font-semibold pb-2 border-b-2 border-transparent hover:text-white transition-colors flex items-center gap-2';
+        }
+        
+        if (tab === 'orders') {
+            ordersDiv.classList.remove('hidden');
+            if (tabOrders) {
+                tabOrders.className = 'text-amber-400 font-semibold pb-2 border-b-2 border-amber-400 flex items-center gap-2';
+            }
+            renderAdminOrders();
+        } else {
+            reservationsDiv.classList.remove('hidden');
+            if (tabReservations) {
+                tabReservations.className = 'text-amber-400 font-semibold pb-2 border-b-2 border-amber-400 flex items-center gap-2';
+            }
+            renderAdminReservations();
+        }
+    }
+    
+    function renderAdminOrders() {
+        const container = document.getElementById('admin-orders');
+        if (!container) return;
+        
+        if (orders.length === 0) {
+            container.innerHTML = `
+                <div class="bg-stone-800 rounded-xl p-6 text-center text-stone-400">
+                    <i data-lucide="inbox" class="h-12 w-12 mx-auto mb-3 opacity-50"></i>
+                    <p>No hay órdenes pendientes</p>
+                    <p class="text-sm mt-2 text-stone-500">Las órdenes nuevas aparecerán aquí automáticamente</p>
+                </div>`;
+        } else {
+            container.innerHTML = orders.map(order => `
+                <div class="bg-stone-800 rounded-xl p-6 border-l-4 ${order.status === 'pending' ? 'border-amber-500' : 'border-green-500'} mb-4">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h4 class="text-white font-bold text-lg">${order.customerName || order.customer}</h4>
+                            <p class="text-stone-400 text-sm">${order.date}</p>
+                            ${order.paymentMethod ? `<span class="inline-block mt-1 px-2 py-1 rounded text-xs ${order.paymentMethod === 'card' ? 'bg-green-600 text-white' : 'bg-yellow-600 text-white'}">${order.paymentMethod === 'card' ? 'Tarjeta' : 'Transferencia'} ${order.paymentStatus === 'completed' ? '✓' : '⏳'}</span>` : ''}
+                        </div>
+                        <span class="bg-amber-600 text-white px-3 py-1 rounded-full text-sm font-bold">$${order.total}</span>
+                    </div>
+                    <div class="space-y-2 mb-4 bg-stone-900/50 p-3 rounded-lg">
+                        ${order.items.map(item => `
+                            <div class="flex justify-between text-stone-300 text-sm">
+                                <span>${item.name} x${item.quantity}</span>
+                                <span>$${item.price * item.quantity}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="text-sm text-stone-400 mb-4 space-y-1">
+                        <p><i data-lucide="phone" class="h-4 w-4 inline mr-1"></i> ${order.customerPhone || order.phone}</p>
+                        <p><i data-lucide="package" class="h-4 w-4 inline mr-1"></i> ${order.orderType === 'pickup' ? 'Para llevar' : 'Comer aquí'}</p>
+                        ${order.notes ? `<p class="text-amber-400"><i data-lucide="message-square" class="h-4 w-4 inline mr-1"></i> ${order.notes}</p>` : ''}
+                    </div>
+                    <div class="flex gap-2">
+                        ${order.status === 'pending' ? `
+                            <button onclick="completeOrder(${order.id})" class="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 transition-colors text-sm font-semibold flex items-center justify-center gap-2">
+                                <i data-lucide="check" class="h-4 w-4"></i> Completar
+                            </button>
+                        ` : `
+                            <span class="flex-1 bg-green-900/50 text-green-400 py-2 rounded-lg text-sm font-semibold text-center flex items-center justify-center gap-2">
+                                <i data-lucide="check-circle" class="h-4 w-4"></i> Completada
+                            </span>
+                        `}
+                        <button onclick="deleteOrder(${order.id})" class="bg-red-600/20 text-red-400 px-4 py-2 rounded-lg hover:bg-red-600 hover:text-white transition-colors">
+                            <i data-lucide="trash-2" class="h-4 w-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        lucide.createIcons();
+        updateBadges();
+    }
+    
+    function renderAdminReservations() {
+        const container = document.getElementById('admin-reservations');
+        if (!container) return;
+        
+        if (reservations.length === 0) {
+            container.innerHTML = `
+                <div class="bg-stone-800 rounded-xl p-6 text-center text-stone-400">
+                    <i data-lucide="inbox" class="h-12 w-12 mx-auto mb-3 opacity-50"></i>
+                    <p>No hay reservas pendientes</p>
+                    <p class="text-sm mt-2 text-stone-500">Las reservas nuevas aparecerán aquí automáticamente</p>
+                </div>`;
+        } else {
+            container.innerHTML = reservations.map(res => `
+                <div class="bg-stone-800 rounded-xl p-6 border-l-4 ${res.status === 'pending' ? 'border-blue-500' : 'border-green-500'} mb-4">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h4 class="text-white font-bold text-lg">${res.name}</h4>
+                            <p class="text-stone-400 text-sm">Solicitado: ${res.submittedAt}</p>
+                        </div>
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-bold">${res.guests} pers.</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mb-4 text-sm bg-stone-900/50 p-3 rounded-lg">
+                        <div class="text-stone-300 flex items-center gap-2">
+                            <i data-lucide="calendar" class="h-4 w-4 text-amber-500"></i>
+                            ${res.date}
+                        </div>
+                        <div class="text-stone-300 flex items-center gap-2">
+                            <i data-lucide="clock" class="h-4 w-4 text-amber-500"></i>
+                            ${res.time}
+                        </div>
+                    </div>
+                    <div class="text-sm text-stone-400 mb-4 space-y-1">
+                        <p><i data-lucide="phone" class="h-4 w-4 inline mr-1"></i> ${res.phone}</p>
+                        <p><i data-lucide="mail" class="h-4 w-4 inline mr-1"></i> ${res.email}</p>
+                        ${res.notes ? `<p class="text-blue-400"><i data-lucide="message-square" class="h-4 w-4 inline mr-1"></i> ${res.notes}</p>` : ''}
+                    </div>
+                    <div class="flex gap-2">
+                        ${res.status === 'pending' ? `
+                            <button onclick="confirmReservation(${res.id})" class="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 transition-colors text-sm font-semibold flex items-center justify-center gap-2">
+                                <i data-lucide="check" class="h-4 w-4"></i> Confirmar
+                            </button>
+                        ` : `
+                            <span class="flex-1 bg-green-900/50 text-green-400 py-2 rounded-lg text-sm font-semibold text-center flex items-center justify-center gap-2">
+                                <i data-lucide="check-circle" class="h-4 w-4"></i> Confirmada
+                            </span>
+                        `}
+                        <button onclick="deleteReservation(${res.id})" class="bg-red-600/20 text-red-400 px-4 py-2 rounded-lg hover:bg-red-600 hover:text-white transition-colors">
+                            <i data-lucide="trash-2" class="h-4 w-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        lucide.createIcons();
+        updateBadges();
+    }
+    
+    function completeOrder(id) {
+        const order = orders.find(o => o.id === id);
+        if (order) {
+            order.status = 'completed';
+            localStorage.setItem('orders', JSON.stringify(orders));
+            renderAdminOrders();
+            showToast('Orden marcada como completada');
+        }
+    }
+    
+    function deleteOrder(id) {
+        if (confirm('¿Eliminar esta orden permanentemente?')) {
+            orders = orders.filter(o => o.id !== id);
+            localStorage.setItem('orders', JSON.stringify(orders));
+            renderAdminOrders();
+            showToast('Orden eliminada');
+        }
+    }
+    
+    function confirmReservation(id) {
+        const res = reservations.find(r => r.id === id);
+        if (res) {
+            res.status = 'confirmed';
+            localStorage.setItem('reservations', JSON.stringify(reservations));
+            renderAdminReservations();
+            showToast('Reserva confirmada');
+        }
+    }
+    
+    function deleteReservation(id) {
+        if (confirm('¿Eliminar esta reserva permanentemente?')) {
+            reservations = reservations.filter(r => r.id !== id);
+            localStorage.setItem('reservations', JSON.stringify(reservations));
+            renderAdminReservations();
+            showToast('Reserva eliminada');
+        }
+    }
+    
+    function updateBadges() {
+        const pendingOrders = orders.filter(o => o.status === 'pending').length;
+        const pendingReservations = reservations.filter(r => r.status === 'pending').length;
+        
+        const badgeOrders = document.getElementById('badge-orders');
+        const badgeReservations = document.getElementById('badge-reservations');
+        
+        if (badgeOrders) badgeOrders.textContent = pendingOrders;
+        if (badgeReservations) badgeReservations.textContent = pendingReservations;
+    }</script>
+    <!-- JavaScript -->
+    
+</body>
+</html>
